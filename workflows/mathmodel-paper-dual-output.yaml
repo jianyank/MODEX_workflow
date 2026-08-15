@@ -1,0 +1,424 @@
+name: mathmodel-paper-dual-output
+description: >
+  MODEX scheme B for mathematical-modeling papers: central phases execute in
+  order, independent subproblems build and solve in parallel, LaTeX is the
+  editable source of truth, and DOCX is a template-driven delivery artifact.
+version: "2.1"
+phase_count: 14
+
+inputs:
+  problem_file:
+    required: true
+    description: PDF or text version of the contest problem.
+  data_path:
+    required: false
+    description: Directory containing raw attachments and supporting data.
+  docx_template:
+    required: false
+    description: DOCX learning template used only to derive delivery formatting.
+  contest:
+    required: false
+    default: cumcm
+  language:
+    required: false
+    default: zh
+  problem_count:
+    required: false
+    default: 3
+
+contracts:
+  paper_source: manuscript/semantic plus manuscript/*.tex
+  accepted_evidence: results/*.json, evidence/verification/*.md, evidence/literature/*
+  canonical_output_root: output
+  output_tree:
+    code: output/code
+    figure: output/figure
+    data: output/data
+    tex: output/tex
+    docx: output/docx
+  delivery_files:
+    - output/final_paper.tex
+    - output/final_paper.pdf
+    - output/final_paper.docx
+  external_skill_policy:
+    - Local MODEX skills are preferred when they cover the phase.
+    - External candidates are not assumed installed; review their SKILL.md, scripts, dependencies, license, and permissions before installation.
+    - No external skill may overwrite approved evidence, model results, or the LaTeX source without a phase-specific review.
+  non_negotiable_rules:
+    - Only verified values, figures, and citations may be included in the paper.
+    - DOCX derives from approved semantic content and template_spec.json; it is not an independent source of prose.
+    - The controller owns symbols, units, data versions, citation keys, and cross-problem consistency.
+    - Every phase must leave a machine-readable manifest or a review report.
+    - Figure and table asset filenames use descriptive Chinese names; avoid opaque names such as fig1 or plot_final.
+    - Unless the contest, template, or paper language explicitly requires English, legends, table titles, and table notes use Chinese.
+    - Final deliverables must be collected under /output with /output/code, /output/figure, /output/data, /output/tex, and /output/docx.
+    - Figure visual QA must fail on text overlap, text overflow outside marked boxes, panel-boundary clipping, legend occlusion, missing glyphs, or unreadable final-size labels.
+
+phases:
+  - id: skill_bootstrap
+    number: 0
+    mode: explicit_confirmation_only
+    purpose: Check external candidates before the workflow uses them; never download silently.
+    inputs: [workflow_file]
+    skills:
+      local:
+        - skill-installer
+        - skills/mathmodel-paper-workflow
+    outputs:
+      - planning/external_skills_status.json
+      - planning/external_skills_review.md
+    constraints:
+      - Default action is read-only inspection of installed paths and SKILL.md presence.
+      - Missing skills produce an install command, source URL, and review warning; the phase may continue using local fallbacks.
+      - Installation is allowed only after the user explicitly confirms and the command includes `--confirm`.
+      - Before installation, review SKILL.md, scripts, dependencies, license, network access, and write scope.
+      - A failed or declined installation never blocks local MODEX skills from running.
+    gate: External skill status is recorded and every installed candidate has an explicit approval record.
+    failure_route: Continue with local fallback skills and record the missing candidate.
+
+  - id: template_learning
+    number: 1
+    mode: sequential
+    purpose: Learn the supplied DOCX template without treating its prose as evidence.
+    inputs: [docx_template]
+    skills:
+      local:
+        - skills/mathmodel-paper-workflow
+      external_candidates:
+        - iamzhihuix/happy-claude-skills@docx-format-replicator
+        - practicalswan/agent-skills@word-document
+    outputs:
+      - planning/template_spec.json
+      - planning/template_learning_report.md
+    constraints:
+      - Never copy template body text, sample numbers, or sample citations into the paper.
+      - Record page size, margins, fonts, heading levels, captions, tables, headers, footers, equations, and references.
+      - If no template is provided, explicitly mark the contract as default-template mode.
+    gate: Template contract records styles, page layout, captions, tables, headers, footers, equations, and references.
+    failure_route: Request a valid DOCX template or switch to default-template mode.
+
+  - id: idea_goal
+    number: 2
+    mode: sequential
+    purpose: Clarify the modeling goal, audience, contest constraints, and success criteria.
+    inputs: [problem_file, contest, language]
+    skills:
+      local:
+        - superpowers-zh:brainstorming
+        - skills/1start-mathmodel
+      external_candidates:
+        - evoscientist/evoskills@paper-planning
+        - simota/agent-skills@sherpa
+    outputs:
+      - planning/goal_contract.md
+      - planning/assumptions_to_confirm.md
+    constraints:
+      - Ask only questions that can change the modeling route, output format, or acceptance criteria.
+      - Do not select a solver before identifying objective, variables, constraints, data, and evaluation metrics.
+      - Keep human decisions separate from AI suggestions.
+    gate: Goal, audience, contest rules, language, format, and unresolved decisions are explicit.
+    failure_route: Pause for the missing human decision; do not silently assume it.
+
+  - id: problem_analysis
+    number: 3
+    mode: sequential
+    purpose: Parse the statement, attachments, subproblems, constraints, and candidate model families.
+    inputs: [problem_file, data_path, planning/goal_contract.md]
+    skills:
+      local:
+        - skills/2analysis-modeling
+      external_candidates:
+        - levnikolaevich/claude-code-skills@ln-200-scope-decomposer
+        - curiositech/some_claude_skills@task-decomposer
+    outputs:
+      - reports/ANALYSIS_MODELING_REPORT.md
+      - planning/problem_map.md
+      - planning/task_dag.md
+    constraints:
+      - Separate facts from assumptions and assumptions from hypotheses.
+      - Every subproblem must state objective, variables, constraints, data dependencies, and evaluation metrics.
+      - Do not write polished paper prose or claim results in this phase.
+    gate: Every subproblem has a bounded scope, dependency set, evidence requirement, and candidate verification plan.
+    failure_route: Return ambiguous requirements to idea_goal; return mathematical ambiguity to human review.
+
+  - id: outline_design_space
+    number: 4
+    mode: sequential
+    purpose: Build the paper outline and compare alternative modeling routes before coding.
+    inputs: [reports/ANALYSIS_MODELING_REPORT.md, planning/problem_map.md]
+    skills:
+      local:
+        - superpowers-zh:writing-plans
+        - skills/1start-mathmodel
+      external_candidates:
+        - evoscientist/evoskills@paper-planning
+        - flight505/claude-project-planner@project-diagrams
+    outputs:
+      - planning/paper_outline.md
+      - planning/design_space_matrix.json
+      - planning/model_contracts.md
+    constraints:
+      - Compare at least one primary route and one plausible alternative for each nontrivial subproblem.
+      - Define selection criteria before selecting a route: fit to question, data demand, interpretability, solvability, and verifiability.
+      - The outline must map every planned section to evidence and responsible phase.
+    gate: The outline, design-space matrix, and model contracts are internally consistent and reviewable.
+    failure_route: Revisit problem_analysis; do not begin coding with an unresolved route choice.
+
+  - id: literature_review
+    number: 5
+    mode: sequential
+    purpose: Establish method, domain, parameter, and comparison-method evidence.
+    inputs: [reports/ANALYSIS_MODELING_REPORT.md, planning/design_space_matrix.json]
+    skills:
+      local:
+        - nature-academic-search
+        - nature-citation
+      external_candidates:
+        - firecrawl/firecrawl-workflows@firecrawl-deep-research
+        - k-dense-ai/scientific-agent-skills@research-lookup
+        - imbad0202/academic-research-skills@academic-paper
+    outputs:
+      - evidence/literature/search_log.md
+      - evidence/literature/evidence_matrix.csv
+      - manuscript/references.bib
+    constraints:
+      - Use primary or authoritative sources for model choices and parameter claims.
+      - Store DOI/URL, bibliographic metadata, claim supported, and exact evidence location.
+      - Never cite a source that was not inspected or verified.
+    gate: Each important method choice has traceable evidence and each citation key resolves.
+    failure_route: Mark the unsupported claim and route back to outline_design_space.
+
+  - id: experiment_planning
+    number: 6
+    mode: sequential
+    purpose: Define reproducible experiments, baselines, metrics, sensitivity tests, and ablations.
+    inputs: [planning/model_contracts.md, evidence/literature/evidence_matrix.csv, data_path]
+    skills:
+      local:
+        - nature-statistics
+        - superpowers-zh:writing-plans
+      external_candidates:
+        - lingzhi227/agent-research-skills@experiment-design
+        - evoscientist/evoskills@experiment-pipeline
+        - wanshuiyin/auto-claude-code-research-in-sleep@ablation-planner
+    outputs:
+      - planning/experiment_plan.md
+      - planning/ablation_plan.md
+      - planning/metrics.json
+    constraints:
+      - Predefine metrics, baselines, random seeds, train/test or validation split, and stopping rules.
+      - Each ablation must remove one identifiable component or assumption and preserve all other settings.
+      - Do not add experiments only because they make results look better.
+    gate: Every claimed conclusion has at least one planned test and each experiment has a reproducibility contract.
+    failure_route: Return unsupported conclusions to outline_design_space or model_contracts.
+
+  - id: parallel_modeling
+    number: 7
+    mode: parallel_by_subproblem
+    purpose: Build the mathematical model for each subproblem in isolated parallel workspaces.
+    inputs: [planning/model_contracts.md, planning/experiment_plan.md, evidence/literature/evidence_matrix.csv]
+    skills:
+      local:
+        - skills/2analysis-modeling
+        - superpowers-zh:subagent-driven-development
+        - superpowers-zh:systematic-debugging
+      external_candidates:
+        - yonatangross/orchestkit@agent-orchestration
+        - affaan-m/ecc@dmux-workflows
+        - parcadei/continuous-claude-v3@parallel-agents
+    per_subproblem_outputs:
+      - code/problem_N/model_spec.md
+      - output/code/algorithm/problem_N_model_spec.md
+      - manuscript/semantic/NN_problem_N.json
+    constraints:
+      - Agents may edit only their assigned subproblem files.
+      - Shared symbols, units, constants, and data versions come from controller-owned contracts.
+      - A model is not accepted until objective, constraints, assumptions, dimensions, and solver rationale are recorded.
+    gate: Each subproblem model contract is complete and does not conflict with the global symbol/data contract.
+    failure_route: Rework only the affected subproblem or return a global conflict to the controller.
+
+  - id: coding_solving
+    number: 8
+    mode: parallel_by_subproblem
+    purpose: Implement, run, debug, and reproduce the agreed models.
+    inputs: [code/problem_N/model_spec.md, planning/experiment_plan.md, data_path]
+    skills:
+      local:
+        - skills/3coding-visual
+        - superpowers-zh:test-driven-development
+        - superpowers-zh:systematic-debugging
+      external_candidates:
+        - k-dense-ai/scientific-agent-skills@scientific-computing
+        - yonatangross/orchestkit@agent-orchestration
+    per_subproblem_outputs:
+      - code/problem_N/
+      - output/code/problem_N.py or output/code/problem_N.m
+      - results/problem_N.json
+      - output/data/problem_N.json
+      - results/problem_N.log
+      - evidence/verification/problem_N.md
+    constraints:
+      - Run code from a clean documented command with fixed environment and random seed where applicable.
+      - Keep raw outputs separate from approved results; never hand-edit numeric result files.
+      - Every solver must have a verification script covering feasibility, numerical stability, and boundary cases.
+    gate: Code runs reproducibly, results are machine-readable, and solver verification passes.
+    failure_route: Use systematic-debugging; if the model contract is wrong, return to parallel_modeling.
+
+  - id: results_ablation_sensitivity
+    number: 9
+    mode: sequential_with_parallel_experiments
+    purpose: Consolidate outputs, run sensitivity and ablation studies, and lock approved conclusions.
+    inputs: [results/problem_N.json, planning/ablation_plan.md, planning/metrics.json]
+    skills:
+      local:
+        - nature-statistics
+        - skills/3coding-visual
+        - superpowers-zh:verification-before-completion
+      external_candidates:
+        - wanshuiyin/auto-claude-code-research-in-sleep@ablation-planner
+        - lingzhi227/agent-research-skills@experiment-design
+    outputs:
+      - results/approved_results.json
+      - results/sensitivity.json
+      - results/ablation.json
+      - evidence/verification/cross_problem_consistency.md
+    constraints:
+      - Reconcile units, symbols, constants, data versions, rounding, and metric definitions before interpretation.
+      - Report negative or inconclusive ablations; do not hide failed variants.
+      - Sensitivity perturbations must state range, direction, and aggregation rule.
+    gate: All numbers in the approved result manifest trace to executable runs and all cross-problem checks pass.
+    failure_route: Return numerical issues to coding_solving and semantic/model issues to parallel_modeling.
+
+  - id: figure_refinement_export
+    number: 10
+    mode: sequential
+    purpose: Generate, refine, standardize, and export data and non-data figures for both LaTeX and DOCX.
+    inputs: [results/approved_results.json, results/sensitivity.json, planning/template_spec.json]
+    skills:
+      local:
+        - skills/3coding-visual
+        - skills/4drawio
+        - skills/mathmodel-figure-templates
+        - nature-figure
+      external_candidates:
+        - spillwavesolutions/design-doc-mermaid@design-doc-mermaid
+        - rysweet/amplihack@mermaid-diagram-generator
+    outputs:
+      - figures/source/
+      - figures/raw/
+      - figures/final/
+      - figures/docx/
+      - figures/figure_manifest.json
+      - output/figure/source/
+      - output/figure/raw/
+      - output/figure/final/
+      - output/figure/docx/
+      - output/figure/figure_manifest.json
+      - reports/FIGURE_EXPORT_REPORT.md
+    constraints:
+      - Data figures must be generated from approved result files; no manual pixel editing of data values.
+      - Non-data diagrams must have editable Mermaid or DrawIO source where applicable.
+      - Record font, size, color, line width, units, legend, caption, source script, LaTeX asset, DOCX asset, and target section.
+      - LaTeX assets use PDF/SVG; DOCX assets use PNG/SVG/EMF as supported by the template.
+      - Final asset filenames must be descriptive Chinese names, for example `问题一误差分布.pdf` and `模型总体流程图.png`; keep the same semantic basename across formats.
+      - Final figure assets live under `/output/figure`; compatibility copies under `figures/` may be kept only as workflow cache.
+      - Legends, axis labels, figure captions, table titles, and table notes are Chinese by default; English is allowed only when required by contest rules, the selected template, or an English paper.
+      - Do not mix Chinese and English labels within one figure or table unless a technical term has no stable Chinese equivalent.
+      - Do not create decorative figures that do not clarify a modeling argument.
+      - For every result-explanation figure, model-structure diagram, data visualization, flowchart, and algorithm diagram, inspect the final exported physical size, not only the editable source.
+      - Text must not overlap data marks, nodes, edges, image subjects, legends, captions, or other labels.
+      - Text must stay inside marked boxes, node boxes, panel boundaries, and canvas boundaries.
+      - Long labels must be wrapped, abbreviated with a glossary, moved to a legend, or the canvas/layout must be expanded; do not rely on clipping or tiny font sizes.
+      - Record `text_overlap_check`, `text_overflow_check`, `frame_overflow_check`, `legend_occlusion_check`, `font_glyph_check`, and `final_size_visual_qa` for each figure.
+    gate: Every figure has source provenance, unified style, Chinese descriptive filenames, language-consistent legends/captions, both export targets, caption, label, section mapping, and passing visual QA for text overlap, text overflow, frame overflow, legend occlusion, glyph rendering, and final-size readability.
+    failure_route: Re-render from source; if values are wrong, return to results_ablation_sensitivity.
+
+  - id: latex_manuscript
+    number: 11
+    mode: sequential_with_parallel_sections
+    purpose: Write the evidence-grounded LaTeX paper and refine methods and argumentation.
+    inputs: [planning/paper_outline.md, results/approved_results.json, figures/figure_manifest.json, manuscript/references.bib]
+    skills:
+      local:
+        - skills/5writing
+        - nature-writing
+        - nature-polishing
+      external_candidates:
+        - lingzhi227/agent-research-skills@latex-formatting
+        - imbad0202/academic-research-skills@academic-paper
+    outputs:
+      - manuscript/main.tex
+      - manuscript/sections/*.tex
+      - output/tex/*.tex
+      - manuscript/semantic/*.json
+      - manuscript/references.bib
+    constraints:
+      - LaTeX is the editable source of truth; every section must have its own `.tex` file.
+      - Each manuscript section must be mirrored to `/output/tex/` for final delivery packaging.
+      - Do not invent numerical claims, references, equations, or figure interpretations.
+      - Every equation defines symbols, every figure/table has caption and label, and every conclusion links to evidence.
+      - Figure captions, table titles, table notes, and in-figure legends must follow the language contract established in `planning/template_spec.json`; Chinese is the default.
+      - Nature-style clarity may guide argumentation, but contest template and page limits take precedence.
+    gate: All planned sections exist, citations and cross-references resolve, and prose reflects approved evidence.
+    failure_route: Return unsupported claims to results or literature; return structure issues to outline_design_space.
+
+  - id: compile_delivery
+    number: 12
+    mode: sequential
+    purpose: Compile LaTeX/PDF and generate the template-driven DOCX delivery package.
+    inputs: [manuscript/main.tex, manuscript/semantic, planning/template_spec.json, output/tex, output/figure/final, output/figure/docx]
+    skills:
+      local:
+        - skills/5writing
+        - skills/6verity
+        - typst-author
+      external_candidates:
+        - lingzhi227/agent-research-skills@paper-compilation
+        - willoscar/research-units-pipeline-skills@latex-compile-qa
+        - practicalswan/agent-skills@word-document
+    outputs:
+      - output/code/
+      - output/figure/
+      - output/data/
+      - output/tex/
+      - output/docx/
+      - output/final_paper.tex
+      - output/final_paper.pdf
+      - output/final_paper.docx
+      - reports/COMPILE_DELIVERY_REPORT.md
+    constraints:
+      - Run the compiler in a clean output directory and preserve compiler logs.
+      - Run LaTeX enough times to resolve references; stop after the configured retry limit and request review.
+      - DOCX must be generated from approved semantic content and template styles, not by copying PDF text.
+      - Verify that LaTeX and DOCX contain the same section set, claims, equations, tables, figures, and references.
+      - Verify `/output/code` includes the agreed `problem_1.py/.m`, `problem_2.py/.m`, `problem_3.py/.m` style filenames adjusted to the actual problem count.
+      - Verify `/output/figure` image files use Chinese descriptive basenames and every manifest visual QA field is `pass` before final packaging.
+    gate: LaTeX compiles, PDF is non-empty, DOCX opens, and cross-format consistency checks pass.
+    failure_route: Fix only the reported formatting or conversion issue; never change approved numeric evidence in this phase.
+
+  - id: review_improvement
+    number: 13
+    mode: iterative_review_loop
+    purpose: Run mechanical acceptance checks, external-style review, and bounded paper improvement.
+    inputs: [output/final_paper.tex, output/final_paper.pdf, output/final_paper.docx, review/acceptance_checklist.md]
+    skills:
+      local:
+        - skills/6verity
+        - nature-reviewer
+        - nature-statistics
+        - superpowers-zh:verification-before-completion
+      external_candidates:
+        - davila7/claude-code-templates@peer-review
+        - daffy0208/ai-dev-standards@quality-assurance
+    outputs:
+      - review/automatic_review.md
+      - review/external_review.md
+      - review/improvement_log.md
+      - review/FINAL_ACCEPTANCE.md
+    constraints:
+      - Automatic review checks structure, references, values, compilation, assets, and leakage.
+      - External review checks modeling validity, novelty, assumptions, evidence strength, and conclusion boundaries.
+      - Every fix records the finding, affected file, evidence, and re-verification result.
+      - Maximum two improvement loops by default; unresolved blockers are reported rather than silently ignored.
+    gate: No blocking model, statistical, citation, reproducibility, formatting, or cross-format issue remains.
+    failure_route: Route each finding to its owning phase and rerun downstream gates.
