@@ -69,6 +69,8 @@ class MathModelPaperWorkflowTests(unittest.TestCase):
             self.assertTrue((workspace / "output" / "tex" / "07_problem_3.tex").is_file())
             self.assertTrue((workspace / "output" / "docx" / "README.md").is_file())
             self.assertTrue((workspace / "planning" / "workflow.yaml").is_file())
+            self.assertTrue((workspace / "planning" / "innovation_matrix.json").is_file())
+            self.assertTrue((workspace / "planning" / "method_selection_rationale.md").is_file())
             self.assertTrue((workspace / "figures" / "figure_manifest.json").is_file())
             self.assertTrue((workspace / "figures" / "final").is_dir())
             self.assertTrue((workspace / "review" / "automatic_review.md").is_file())
@@ -91,6 +93,33 @@ class MathModelPaperWorkflowTests(unittest.TestCase):
             self.assertIn("text_overflow_check", output_manifest["required_fields"])
             self.assertIn("frame_overflow_check", output_manifest["required_fields"])
             self.assertIn("final_size_visual_qa", output_manifest["required_fields"])
+
+            innovation_matrix = json.loads(
+                (workspace / "planning" / "innovation_matrix.json").read_text(encoding="utf-8")
+            )
+            self.assertIn("baseline_method", innovation_matrix["required_fields"])
+            self.assertIn("hybrid_or_improved_route", innovation_matrix["required_fields"])
+            self.assertIn("novelty_source", innovation_matrix["required_fields"])
+            self.assertIn("verification_plan", innovation_matrix["required_fields"])
+
+            method_selection = (workspace / "planning" / "method_selection_rationale.md").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("方法选择依据", method_selection)
+            self.assertIn("创新候选", method_selection)
+            self.assertIn("消融验证", method_selection)
+
+            model_contracts = (workspace / "planning" / "model_contracts.md").read_text(encoding="utf-8")
+            self.assertIn("创新组件契约", model_contracts)
+            self.assertIn("what_changed_against_baseline", model_contracts)
+
+            ablation_plan = (workspace / "planning" / "ablation_plan.md").read_text(encoding="utf-8")
+            self.assertIn("创新组件", ablation_plan)
+
+            acceptance_checklist = (workspace / "review" / "acceptance_checklist.md").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("每个创新点", acceptance_checklist)
 
             manifest = json.loads(
                 (workspace / ".mathmodel-workflow" / "manifest.json").read_text(encoding="utf-8")

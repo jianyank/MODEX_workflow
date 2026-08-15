@@ -273,10 +273,62 @@ def initialize_workspace(
 """,
     )
     write(
+        "planning/innovation_matrix.json",
+        json.dumps(
+            {
+                "status": "pending_design_space_review",
+                "items": [],
+                "required_fields": [
+                    "subproblem",
+                    "baseline_method",
+                    "candidate_methods",
+                    "hybrid_or_improved_route",
+                    "novelty_source",
+                    "expected_benefit",
+                    "risk",
+                    "verification_plan",
+                    "selection_reason",
+                ],
+                "novelty_source_values": [
+                    "problem_reformulation",
+                    "feature_construction",
+                    "constraint_modeling",
+                    "solver_strategy",
+                    "evaluation_metric",
+                    "model_fusion",
+                    "interpretability_design",
+                ],
+                "rule": "Each accepted innovation must improve the problem-specific modeling argument and have a verification or ablation plan before it is written as a contribution.",
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+    )
+    write(
+        "planning/method_selection_rationale.md",
+        """# 方法选择依据
+
+本文件由 `outline_design_space` 阶段补全，用于说明每个子问题为什么选择当前建模方法。
+
+## 创新候选
+
+每个子问题至少比较一个基准方法、一个可行替代方法和一个改进或融合路线。创新可以来自问题重构、特征构造、约束建模、求解策略、评价指标、模型融合或可解释性设计。
+
+## 选择依据
+
+选择方法前先定义评价标准：贴合题意、数据需求、可解释性、可求解性、稳定性、复现成本和论文表达清晰度。不得只因方法复杂或名称新颖而选择。
+
+## 消融验证
+
+所有进入正文的创新点必须绑定验证计划或消融实验，说明相对基准方法改变了什么、预期收益是什么、失败模式是什么，以及如何用结果证明其必要性。
+""",
+    )
+    write(
         "planning/experiment_plan.md",
         """# 实验规划
 
-由 `experiment_planning` 阶段补全基线、指标、随机种子、数据切分、敏感性范围和停止规则。
+由 `experiment_planning` 阶段补全基线、指标、随机种子、数据切分、敏感性范围和停止规则。每个被采纳的创新组件必须有对应验证实验或消融实验。
 """,
     )
     write(
@@ -284,6 +336,8 @@ def initialize_workspace(
         """# 消融实验规划
 
 每个消融只移除一个可识别的模型组件、特征、约束或假设，并保持其他设置不变。
+
+创新组件必须进入消融计划：记录对应的 `innovation_matrix.json` 条目、移除内容、保持不变的条件、评价指标、预期变化和失败解释。未验证的创新点不得写成论文贡献。
 """,
     )
     write(
@@ -298,6 +352,19 @@ def initialize_workspace(
         """# 模型契约
 
 每个子问题记录变量、单位、目标函数、约束、假设、求解器、验证计划和结果口径。
+
+## 创新组件契约
+
+每个被采纳的创新组件必须记录以下字段：
+
+- `component_name`：组件名称。
+- `what_changed_against_baseline`：相对基准方法改变了什么。
+- `mathematical_form`：变量、目标函数、约束、权重、特征或算法步骤中的数学表达。
+- `expected_benefit`：预期提升的问题适配性、稳定性、精度、解释性或可操作性。
+- `failure_mode`：可能失败或不值得采用的情形。
+- `ablation_test`：对应的验证或消融实验。
+
+没有数学形式、风险边界和验证计划的创新组件不得进入最终论文贡献表述。
 """,
     )
     write(
@@ -467,6 +534,8 @@ def initialize_workspace(
 - [ ] 图例、坐标轴标签、图题、表题和表注默认使用中文；例外均有竞赛、模板或语言依据。
 - [ ] 同一图表不存在无必要的中英文混用。
 - [ ] 每张图均通过文字重叠、文字越框、边界裁切、图例遮挡、字体缺字和最终物理尺寸可读性检查。
+- [ ] 每个创新点都能追溯到 `planning/innovation_matrix.json`、模型契约和至少一个验证或消融结果。
+- [ ] 方法选择依据区分了基准方法、替代方法、改进路线、预期收益和失败风险。
 - [ ] 已完成模型、统计、论文和格式四类审查。
 """,
     )

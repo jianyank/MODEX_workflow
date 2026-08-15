@@ -144,7 +144,7 @@ phases:
   - id: outline_design_space
     number: 4
     mode: sequential
-    purpose: Build the paper outline and compare alternative modeling routes before coding.
+    purpose: Build the paper outline, compare alternative modeling routes, and lock evidence-backed innovation candidates before coding.
     inputs: [reports/ANALYSIS_MODELING_REPORT.md, planning/problem_map.md]
     skills:
       local:
@@ -156,19 +156,24 @@ phases:
     outputs:
       - planning/paper_outline.md
       - planning/design_space_matrix.json
+      - planning/innovation_matrix.json
+      - planning/method_selection_rationale.md
       - planning/model_contracts.md
     constraints:
       - Compare at least one primary route and one plausible alternative for each nontrivial subproblem.
       - Define selection criteria before selecting a route: fit to question, data demand, interpretability, solvability, and verifiability.
+      - For each subproblem, compare a baseline method, at least one alternative method, and one improved or hybrid route when scientifically defensible.
+      - Innovation candidates must state their source: problem reformulation, feature construction, constraint modeling, solver strategy, evaluation metric, model fusion, or interpretability design.
+      - Do not select a method only because it sounds advanced; every accepted innovation must have expected benefit, risk, and verification plan.
       - The outline must map every planned section to evidence and responsible phase.
-    gate: The outline, design-space matrix, and model contracts are internally consistent and reviewable.
+    gate: The outline, design-space matrix, innovation matrix, method-selection rationale, and model contracts are internally consistent and reviewable.
     failure_route: Revisit problem_analysis; do not begin coding with an unresolved route choice.
 
   - id: literature_review
     number: 5
     mode: sequential
-    purpose: Establish method, domain, parameter, and comparison-method evidence.
-    inputs: [reports/ANALYSIS_MODELING_REPORT.md, planning/design_space_matrix.json]
+    purpose: Establish method, domain, parameter, innovation, and comparison-method evidence.
+    inputs: [reports/ANALYSIS_MODELING_REPORT.md, planning/design_space_matrix.json, planning/innovation_matrix.json]
     skills:
       local:
         - nature-academic-search
@@ -183,16 +188,17 @@ phases:
       - manuscript/references.bib
     constraints:
       - Use primary or authoritative sources for model choices and parameter claims.
+      - Use traceable evidence for baseline methods, accepted improved routes, and comparison methods.
       - Store DOI/URL, bibliographic metadata, claim supported, and exact evidence location.
       - Never cite a source that was not inspected or verified.
-    gate: Each important method choice has traceable evidence and each citation key resolves.
+    gate: Each important method choice and accepted innovation claim has traceable evidence and each citation key resolves.
     failure_route: Mark the unsupported claim and route back to outline_design_space.
 
   - id: experiment_planning
     number: 6
     mode: sequential
     purpose: Define reproducible experiments, baselines, metrics, sensitivity tests, and ablations.
-    inputs: [planning/model_contracts.md, evidence/literature/evidence_matrix.csv, data_path]
+    inputs: [planning/model_contracts.md, planning/innovation_matrix.json, evidence/literature/evidence_matrix.csv, data_path]
     skills:
       local:
         - nature-statistics
@@ -208,15 +214,16 @@ phases:
     constraints:
       - Predefine metrics, baselines, random seeds, train/test or validation split, and stopping rules.
       - Each ablation must remove one identifiable component or assumption and preserve all other settings.
+      - Each accepted innovation component must have at least one verification or ablation test tied to its expected benefit and failure mode.
       - Do not add experiments only because they make results look better.
-    gate: Every claimed conclusion has at least one planned test and each experiment has a reproducibility contract.
+    gate: Every claimed conclusion and accepted innovation component has at least one planned test and each experiment has a reproducibility contract.
     failure_route: Return unsupported conclusions to outline_design_space or model_contracts.
 
   - id: parallel_modeling
     number: 7
     mode: parallel_by_subproblem
     purpose: Build the mathematical model for each subproblem in isolated parallel workspaces.
-    inputs: [planning/model_contracts.md, planning/experiment_plan.md, evidence/literature/evidence_matrix.csv]
+    inputs: [planning/model_contracts.md, planning/innovation_matrix.json, planning/experiment_plan.md, evidence/literature/evidence_matrix.csv]
     skills:
       local:
         - skills/2analysis-modeling
@@ -234,7 +241,8 @@ phases:
       - Agents may edit only their assigned subproblem files.
       - Shared symbols, units, constants, and data versions come from controller-owned contracts.
       - A model is not accepted until objective, constraints, assumptions, dimensions, and solver rationale are recorded.
-    gate: Each subproblem model contract is complete and does not conflict with the global symbol/data contract.
+      - Innovation components must record component name, baseline difference, mathematical form, expected benefit, failure mode, and ablation test.
+    gate: Each subproblem model contract is complete, innovation components are explicitly justified, and no subproblem conflicts with the global symbol/data contract.
     failure_route: Rework only the affected subproblem or return a global conflict to the controller.
 
   - id: coding_solving
@@ -337,7 +345,7 @@ phases:
     number: 11
     mode: sequential_with_parallel_sections
     purpose: Write the evidence-grounded LaTeX paper and refine methods and argumentation.
-    inputs: [planning/paper_outline.md, results/approved_results.json, figures/figure_manifest.json, manuscript/references.bib]
+    inputs: [planning/paper_outline.md, planning/innovation_matrix.json, planning/method_selection_rationale.md, results/approved_results.json, figures/figure_manifest.json, manuscript/references.bib]
     skills:
       local:
         - skills/5writing
@@ -356,10 +364,13 @@ phases:
       - LaTeX is the editable source of truth; every section must have its own `.tex` file.
       - Each manuscript section must be mirrored to `/output/tex/` for final delivery packaging.
       - Do not invent numerical claims, references, equations, or figure interpretations.
+      - Method-selection prose must distinguish baseline method, alternative method, accepted improved route, expected benefit, and known failure risk.
+      - Innovation claims must trace to `planning/innovation_matrix.json`, model contracts, and approved verification or ablation results.
+      - Do not describe an unverified novelty candidate as a contribution; mark it as an attempted variant or omit it.
       - Every equation defines symbols, every figure/table has caption and label, and every conclusion links to evidence.
       - Figure captions, table titles, table notes, and in-figure legends must follow the language contract established in `planning/template_spec.json`; Chinese is the default.
       - Nature-style clarity may guide argumentation, but contest template and page limits take precedence.
-    gate: All planned sections exist, citations and cross-references resolve, and prose reflects approved evidence.
+    gate: All planned sections exist, citations and cross-references resolve, method-selection rationale is explicit, and prose reflects approved evidence.
     failure_route: Return unsupported claims to results or literature; return structure issues to outline_design_space.
 
   - id: compile_delivery
@@ -400,7 +411,7 @@ phases:
     number: 13
     mode: iterative_review_loop
     purpose: Run mechanical acceptance checks, external-style review, and bounded paper improvement.
-    inputs: [output/final_paper.tex, output/final_paper.pdf, output/final_paper.docx, review/acceptance_checklist.md]
+    inputs: [output/final_paper.tex, output/final_paper.pdf, output/final_paper.docx, planning/innovation_matrix.json, review/acceptance_checklist.md]
     skills:
       local:
         - skills/6verity
@@ -417,7 +428,8 @@ phases:
       - review/FINAL_ACCEPTANCE.md
     constraints:
       - Automatic review checks structure, references, values, compilation, assets, and leakage.
-      - External review checks modeling validity, novelty, assumptions, evidence strength, and conclusion boundaries.
+      - External review checks modeling validity, novelty, assumptions, evidence strength, method-selection rationale, and conclusion boundaries.
+      - Novelty review rejects unsupported innovation claims, decorative complexity, and methods selected only for perceived sophistication.
       - Every fix records the finding, affected file, evidence, and re-verification result.
       - Maximum two improvement loops by default; unresolved blockers are reported rather than silently ignored.
     gate: No blocking model, statistical, citation, reproducibility, formatting, or cross-format issue remains.
